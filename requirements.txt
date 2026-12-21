@@ -1,0 +1,4 @@
+bleak>=0.22
+pygame>=2.5
+numpy>=1.26
+mpremote>=1.20

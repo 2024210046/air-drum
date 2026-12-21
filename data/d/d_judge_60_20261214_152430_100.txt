@@ -1,0 +1,40 @@
+# 专项D 判定日志  chart=练习曲 60BPM  bpm=60  notes=35
+# 判定参数  latency_comp=35ms  perfect<=60ms  good<=120ms  wrong_hand<=200ms
+JUDGE, 0, L, Miss, 漏击, 4000, -, miss
+JUDGE, 1, R, Good, -, 6000, 231386664, +67
+JUDGE, 2, L, Miss, 漏击, 8000, -, miss
+JUDGE, 3, R, Miss, 漏击, 10000, -, miss
+JUDGE, 4, L, Miss, 漏击, 12000, -, miss
+JUDGE, 5, R, Miss, 漏击, 13000, -, miss
+JUDGE, 6, L, Miss, 漏击, 14000, -, miss
+JUDGE, 7, R, Miss, 漏击, 15000, -, miss
+JUDGE, 8, L, Miss, 漏击, 16000, -, miss
+JUDGE, 9, R, Miss, 漏击, 17000, -, miss
+JUDGE, 10, L, Miss, 漏击, 18000, -, miss
+JUDGE, 11, R, Miss, 漏击, 19000, -, miss
+JUDGE, 12, L, Miss, 漏击, 20000, -, miss
+JUDGE, 13, L, Miss, 漏击, 20500, -, miss
+JUDGE, 14, L, Miss, 漏击, 21000, -, miss
+JUDGE, 15, L, Miss, 漏击, 21500, -, miss
+JUDGE, 16, R, Miss, 漏击, 24000, -, miss
+JUDGE, 17, R, Miss, 漏击, 24500, -, miss
+JUDGE, 18, R, Miss, 漏击, 25000, -, miss
+JUDGE, 19, R, Miss, 漏击, 25500, -, miss
+JUDGE, 20, L, Miss, 漏击, 28000, -, miss
+JUDGE, 21, R, Miss, 漏击, 30000, -, miss
+JUDGE, 22, L, Miss, 漏击, 32000, -, miss
+JUDGE, 23, R, Miss, 漏击, 32000, -, miss
+JUDGE, 24, L, Miss, 漏击, 34000, -, miss
+JUDGE, 25, R, Miss, 漏击, 34000, -, miss
+JUDGE, 26, L, Miss, 漏击, 36000, -, miss
+JUDGE, 27, R, Miss, 漏击, 37000, -, miss
+JUDGE, 28, L, Miss, 漏击, 38000, -, miss
+JUDGE, 29, R, Miss, 漏击, 38000, -, miss
+JUDGE, 30, R, Miss, 漏击, 39000, -, miss
+JUDGE, 31, L, Miss, 漏击, 40000, -, miss
+JUDGE, 32, R, Miss, 漏击, 40000, -, miss
+JUDGE, 33, L, Miss, 漏击, 43000, -, miss
+JUDGE, 34, R, Miss, 漏击, 43000, -, miss
+# ACC, L, 0/17, 0.0%
+# ACC, R, 1/18, 5.6%
+# SUMMARY, notes=35, perfect=0, good=1, miss=34, wrong_hand=0, stray=6, score=50/3500, grade=D, combo=1

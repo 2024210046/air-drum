@@ -1,0 +1,52 @@
+# 专项D 判定日志  chart=进阶曲 90BPM  bpm=90  notes=47
+# 判定参数  latency_comp=0ms  perfect<=60ms  good<=120ms  wrong_hand<=200ms
+JUDGE, 0, L, Miss, 漏击, 0, -, miss
+JUDGE, 1, R, Perfect, -, 1000, 270454680, -18
+JUDGE, 2, L, Perfect, -, 2000, 270455697, -1
+JUDGE, 3, L, Miss, 漏击, 2667, -, miss
+JUDGE, 4, R, Miss, 漏击, 3667, -, miss
+JUDGE, 5, L, Perfect, -, 4667, 270458397, +33
+JUDGE, 6, L, Miss, 漏击, 5333, -, miss
+JUDGE, 7, R, Good, -, 6000, 270459782, +84
+JUDGE, 8, L, Good, -, 6667, 270460437, +73
+JUDGE, 9, R, Good, -, 7333, 270460919, -112
+JUDGE, 10, L, Miss, 漏击, 8000, -, miss
+JUDGE, 11, R, Perfect, -, 8667, 270462359, -5
+JUDGE, 12, L, Good, -, 9333, 270463137, +106
+JUDGE, 13, R, Miss, 漏击, 10000, -, miss
+JUDGE, 14, L, Perfect, -, 10667, 270464336, -28
+JUDGE, 15, L, Miss, 漏击, 11000, -, miss
+JUDGE, 16, L, Perfect, -, 11333, 270465000, -31
+JUDGE, 17, R, Miss, 漏击, 13333, -, miss
+JUDGE, 18, R, Miss, 漏击, 13667, -, miss
+JUDGE, 19, R, Miss, 漏击, 14000, -, miss
+JUDGE, 20, L, Good, -, 16000, 270469618, -80
+JUDGE, 21, R, Miss, 漏击, 16000, -, miss
+JUDGE, 22, L, Perfect, -, 17000, 270470757, +59
+JUDGE, 23, R, Good, -, 17000, 270470759, +61
+JUDGE, 25, R, Miss, 错手, 18000, 270471538, -160
+JUDGE, 24, L, Miss, 漏击, 18000, -, miss
+JUDGE, 26, L, Miss, 漏击, 18667, -, miss
+JUDGE, 27, R, Perfect, -, 19333, 270473039, +8
+JUDGE, 28, L, Miss, 漏击, 20000, -, miss
+JUDGE, 29, R, Miss, 漏击, 20000, -, miss
+JUDGE, 30, R, Miss, 漏击, 20667, -, miss
+JUDGE, 31, L, Miss, 漏击, 21333, -, miss
+JUDGE, 32, L, Miss, 漏击, 21667, -, miss
+JUDGE, 33, L, Miss, 漏击, 22000, -, miss
+JUDGE, 34, L, Miss, 漏击, 22333, -, miss
+JUDGE, 35, R, Miss, 漏击, 24000, -, miss
+JUDGE, 36, R, Miss, 漏击, 24333, -, miss
+JUDGE, 37, R, Perfect, -, 24667, 270478379, +15
+JUDGE, 38, R, Perfect, -, 25000, 270478679, -19
+JUDGE, 39, L, Miss, 漏击, 26667, -, miss
+JUDGE, 40, R, Miss, 漏击, 27333, -, miss
+JUDGE, 41, L, Miss, 错手, 28000, 270481561, -137
+JUDGE, 42, R, Perfect, -, 28667, 270482400, +35
+JUDGE, 43, L, Miss, 漏击, 29333, -, miss
+JUDGE, 44, R, Miss, 漏击, 29333, -, miss
+JUDGE, 46, R, Good, -, 30667, 270484439, +74
+JUDGE, 45, L, Miss, 漏击, 30667, -, miss
+# ACC, L, 8/24, 33.3%
+# ACC, R, 10/23, 43.5%
+# SUMMARY, notes=47, perfect=11, good=7, miss=29, wrong_hand=2, stray=26, score=1450/4700, grade=D, combo=3
