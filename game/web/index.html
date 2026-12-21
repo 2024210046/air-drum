@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双槌节奏挑战 · 左右开弓</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◉</div>
+      <div>
+        <h1>双槌节奏挑战 <span>· 左右开弓</span></h1>
+        <p>专项 D · ESP32-S3 空气鼓槌 × HTML5</p>
+      </div>
+    </div>
+    <div class="scoreboard">
+      <div class="metric"><label>SCORE</label><b id="score">0</b></div>
+      <div class="metric"><label>COMBO</label><b id="combo">0</b></div>
+    </div>
+  </header>
+
+  <section class="stage-card">
+    <div class="toolbar">
+      <div class="nowchart"><b id="chartName">练习曲 · 60 BPM</b><span id="chartMeta"></span></div>
+      <div class="pills">
+        <span class="pill" id="pillL">左手槌 <em>未连接</em></span>
+        <span class="pill" id="pillR">右手槌 <em>未连接</em></span>
+      </div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="stage" width="900" height="640"></canvas>
+      <div class="overlay" id="overlay"></div>
+    </div>
+
+    <div class="bottomhud">
+      <div class="accbox left">
+        <div class="acc-head"><span>左手准确率</span><b id="accL">—</b></div>
+        <div class="bar"><i id="barL"></i></div>
+        <small id="cntL">0 / 0</small>
+      </div>
+      <div class="midhint" id="hint">空格 开始 · F / J 键盘 · 连上蓝牙槌直接打</div>
+      <div class="accbox right">
+        <div class="acc-head"><b id="accR">—</b><span>右手准确率</span></div>
+        <div class="bar"><i id="barR"></i></div>
+        <small id="cntR">0 / 0</small>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">Perfect ≤ 60 ms · Good ≤ 120 ms · 错手一律 Miss · 延迟补偿 <span id="latNote">35</span> ms</div>
+</div>
+
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

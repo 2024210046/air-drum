@@ -13,6 +13,7 @@
 | `d_check.py` | 无硬件自测：不需要槌、不需要 pygame，验证 D-1/D-2 | 不用动，答辩前跑 |
 | `ble_probe.py` | 蓝牙体检：扫得到？连得上？notify 收得到？ | 连不上槌时跑 |
 | `d_stats.py` | 判定日志统计：偏差分布、中位数、建议延迟补偿 | 打完一局后跑 |
+| `web/` | **网页版**（HTML5 小游戏，Web Bluetooth 直接连两槌） | 见 `web/README_网页版.md` |
 
 ## 2. 怎么跑
 
@@ -185,3 +186,18 @@ python d_stats.py                  # 自动挑最新一份 d_judge_*.txt
 
 游戏这边已经做了三层防护：开局**只扫一轮**、扫描和连接**串行**（两只不同时 setup）、
 失败后**指数退避自动重连**。选谱页也会直接显示哪只槌还没连上。
+
+## 10. 网页版（`web/`）
+
+用 Chrome / Edge 打开 `web/index.html` 就是一个 HTML5 小游戏（不用装 Python / pygame）：
+
+- 点「连接蓝牙槌」→ 选 AirDrum-1 / AirDrum-2（**Web Bluetooth 直连**，两只各点一次）；
+- 或者键盘 `F` = 左手、`J` = 右手，勾「自动演奏」看画面；
+- 判定口径、两张谱面、延迟补偿、错手/偏差过大/漏击拆分，与 Python 版**完全一致**
+  （`web/engine.js` 是 `engine.py` 的 JS 移植，Node 自测 17 项全过）；
+- 结算页「下载判定日志」得到的 `d_judge_web_*.txt` 与 Python 版同格式，`d_stats.py` 能直接读；
+- 无硬件演示：`index.html?demo=1`、`index.html?demo=1&chart=90`、`index.html?demo=1&wrong=10`
+  （最后一个 = 自动演奏里前 10 个单音故意错手 → 结算页 错手 10 / Miss 10）。
+
+详见 `web/README_网页版.md`。**验收主证据仍是 Python 版 12/21 13:13 那份真机日志**
+（Web Bluetooth 这条链路还没在真机上跑过；网页版是更好看的展示版）。

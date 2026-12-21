@@ -6,7 +6,7 @@
 ```
 firmware/      两只鼓槌的 MicroPython 固件
 host/          基本要求：电脑端桥接 + 验收日志自动评分
-game/          方向 D：判定引擎、谱面、游戏、自测、统计
+game/          方向 D：判定引擎、谱面、游戏、自测、统计（web/ = 网页版 HTML5 小游戏）
 data/basic/    基本要求的 HIT 验收日志
 data/d/        方向 D 的判定日志 d_judge_*.txt
 docs/          任务书、分工表
@@ -182,3 +182,18 @@ python d_stats.py                      # 打完一局：偏差分布 / 中位数
 ## 6. 分工
 
 见 `docs/分工表.md`。
+
+## 7. 网页版（`game/web/`）
+
+用 Chrome / Edge 打开 `game/web/index.html` 就是一个 HTML5 小游戏（不用装 Python / pygame）：
+**Web Bluetooth 直连两只 AirDrum 槌**（点「连接蓝牙槌」→ 选设备；再点一次连另一只），
+也可以用键盘 `F` / `J` 或勾「自动演奏」。
+
+- 判定口径、两张谱面与 Python 版完全一致（`game/web/engine.js` 是 `engine.py` 的 JS 移植，
+  Node 自测 17 项全过：`node game/web/engine_check.js`）。
+- 结算页「下载判定日志」→ `d_judge_web_<BPM>_<时间>.txt`，格式同 Python 版，`d_stats.py` 能直接读。
+- 演示 URL 参数：`?demo=1`（自动演奏 60）、`?demo=1&chart=90`、`?demo=1&wrong=10`
+  （自动演奏但前 10 个单音故意错手 → 结算页 `错手 10 / Miss 10`）。
+- 截图：`docs/screenshots/`（选谱页 / 60 BPM / 90 BPM / 结算页 / 错手 10 结算页）。
+- 说明：Web Bluetooth 链路尚未在真机上验证；**验收主证据仍是 Python 版真机日志**。
+  网页版是更好看的展示版，细节见 `game/web/README_网页版.md`。
