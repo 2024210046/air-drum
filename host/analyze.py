@@ -98,10 +98,17 @@ def b2(path, stick=1, expect=20, beat=1000):
 
 
 # ---------------- B3 误触发 ----------------
-def b3(path):
+def count_repeat(path, stick=1, gap=300):
+    """B2 日志里 Δt<300ms 的重复触发次数（按协议同时计入 B3 误触发）。"""
+    rows = [r for r in load(path) if r["stick"] == stick]
+    return sum(1 for a, b in zip(rows, rows[1:]) if b["ts"] - a["ts"] < gap)
+
+
+def b3(path, repeat=0):
     rows = load(path)
-    n = len(rows)
-    return "B3", n <= 3, "60 秒内记录 %d 行 HIT（上限 3）" % n
+    n = len(rows) + repeat
+    note = "" if repeat == 0 else "（含 B2 重复触发 %d 次）" % repeat
+    return "B3", n <= 3, "60 秒内 %d 行 HIT%s，合计 %d（上限 3）" % (len(rows), note, n)
 
 
 # ---------------- B4 力度分级 ----------------
@@ -142,13 +149,13 @@ def b5(path, stick=1, window_ms=None):
                 if span > 0 and (n - 1) / span > best:
                     best = (n - 1) / span
                     info = "%d 击 / %.2f 秒" % (n, span)
-        return "B5", best >= 2.0, "参考：窗口内最快 %.2f 次/秒（%s）" % (best, info or "数据太少")
+        return "B5", best >= 4.0, "参考：窗口内最快 %.2f 次/秒（%s）" % (best, info or "数据太少")
 
     span = (rows[-1]["ts"] - rows[0]["ts"]) / 1000.0
     if span <= 0:
         return "B5", False, "时间戳异常"
     speed = (len(rows) - 1) / span
-    return "B5", speed >= 2.0, "%.2f 次/秒（%d 击 / %.2f 秒）" % (speed, len(rows), span)
+    return "B5", speed >= 4.0, "%.2f 次/秒（%d 击 / %.2f 秒）" % (speed, len(rows), span)
 
 
 # ---------------- B6 双槌同时 ----------------
@@ -172,7 +179,37 @@ def b6(path, pairs=10, window=50):
                                                   rows[j]["ts"] - rows[i]["ts"]))
                 break
     need = int(round(pairs * 0.8))
-    return "B6", got >= need, "配对 %d/%d（需要 ≥%d）" % (got, pairs, need)
+    msg = "配对 %d/%d（需要 ≥%d）" % (got, pairs, need)
+    if detail:
+        msg += "；已配时差 " + ", ".join(detail)
+    return "B6", got >= need, msg
+
+
+# ---------------- B7 端到端延迟 ----------------
+def load_lat(path):
+    rows = []
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if not line.startswith("LAT"):
+            continue
+        p = [x.strip() for x in line.split(",")]
+        # LAT, stick, t_rx, t_play, e2e, rx
+        rows.append({"stick": int(p[1]), "t_rx": float(p[2]),
+                     "t_play": float(p[3]), "e2e": float(p[4]), "rx": float(p[5])})
+    return rows
+
+
+def b7(path, stick=None, limit=60):
+    rows = load_lat(path)
+    if stick:
+        rows = [r for r in rows if r["stick"] == stick]
+    if not rows:
+        return "B7", False, "无延迟记录"
+    e2e = [r["e2e"] for r in rows]
+    avg = sum(e2e) / len(e2e)
+    mx = max(e2e)
+    ok = mx <= limit
+    return "B7", ok, "端到端 平均 %.1fms 最大 %.1fms（限值 %dms，%d 次）" % (avg, mx, limit, len(rows))
 
 
 # ---------------- 综合 ----------------
@@ -205,6 +242,8 @@ def main():
         print_row(*b5(args[1], opt("--stick", 1), opt("--window", None)))
     elif cmd == "b6":
         print_row(*b6(args[1], opt("--pairs", 10)))
+    elif cmd == "b7":
+        print_row(*b7(args[1], opt("--stick", None, cast=int)))
     elif cmd == "all":
         d = args[1]
         files = {f.lower(): os.path.join(d, f) for f in os.listdir(d) if f.lower().endswith(".txt")}
@@ -221,11 +260,13 @@ def main():
         print("=== 空气鼓验收汇总（%s） ===" % d)
 
         b2p = pick("b2")
+        repeat = 0
         if b2p:
             results.append(b2(b2p, opt("--stick", 1), opt("--expect", 20)))
+            repeat = count_repeat(b2p, opt("--stick", 1))
         b3p = pick("b3")
         if b3p:
-            results.append(b3(b3p))
+            results.append(b3(b3p, repeat))
         if pick("b4_light"):
             results.append(b4(pick("b4_light"), pick("b4_mid"), pick("b4_heavy")))
         b5p = pick("b5")

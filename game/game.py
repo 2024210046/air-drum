@@ -154,12 +154,31 @@ STICK_NAMES = {1: ("AirDrum-1", "AirDrum"), 2: ("AirDrum-2",)}
 
 
 def parse_midi(data):
-    """只捞 Note On（0x9n）。状态字节必 ≥0x80，紧跟的两个数据字节必 <0x80，
-    所以直接在包内扫 0x9x 三连，不用管 BLE-MIDI 的时间戳头有几字节。"""
+    """只捞 Note On（0x9n）。
+
+    两种固件的包格式都要认：
+      重测版（v10+，9 字节）：80 80 99 note vel + 4 字节板内命中时刻（小端）
+      旧版   （5 字节）     ：80 80 99 note vel
+    9 字节包必须按 9 字节步长对齐——不然包尾那 4 个时间戳字节里可能凑出
+    「0x9X + 两个 <0x80」的假 Note On（概率约几个百分点），凭空多一次击打。
+    其余长度（旧 5 字节包 / Note Off）仍用三连扫描。
+    """
     out = []
-    for i in range(len(data) - 2):
+    n = len(data)
+    if n >= 9 and n % 9 == 0 and (data[0] & 0x80) and (data[1] & 0x80):
+        i = 0
+        while i + 9 <= n:
+            st = data[i + 2]
+            if 0x90 <= st <= 0x9F:
+                note = data[i + 3] & 0x7F
+                vel = data[i + 4] & 0x7F
+                if vel > 0:
+                    out.append((st, note, vel))
+            i += 9
+        return out
+    for i in range(n - 2):
         st = data[i]
-        if 0x90 <= st <= 0x9F and data[i + 1] < 0x80 and data[i + 2] < 0x80:
+        if 0x90 <= st <= 0x9F and data[i + 1] < 0x80 and data[i + 2] < 0x80 and data[i + 2] > 0:
             out.append((st, data[i + 1], data[i + 2]))
     return out
 

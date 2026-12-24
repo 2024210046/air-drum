@@ -4,12 +4,13 @@
 电脑端 Python 接两槌、合成出声、写验收日志；本组选题 **方向 D：双槌节奏挑战**。
 
 ```
-firmware/      两只鼓槌的 MicroPython 固件
-host/          基本要求：电脑端桥接 + 验收日志自动评分
+firmware/      两只鼓槌的 MicroPython 固件（重测版 v10：COOLDOWN_MS=170；Note On 9 字节，带板内时间戳）
+host/          基本要求：电脑端桥接（含 B7 延迟记录）+ 验收评分 analyze.py + B7 测量脚本 b7_e2e / b7_loopback
 game/          方向 D：判定引擎、谱面、游戏、自测、统计（web/ = 网页版 HTML5 小游戏）
-data/basic/    基本要求的 HIT 验收日志
+data/basic/legacy_20261214/  旧交接（12/14）的 HIT 日志 3 份
+data/basic/retest_20261224/  重测（12/24）的 HIT 日志：B4_light / mid / heavy、B5v5、B6
 data/d/        方向 D 的判定日志 d_judge_*.txt
-docs/          任务书、分工表
+docs/          任务书、分工表、B7_延迟结果_输出.md、验收结果汇总（md/docx）、screenshots/
 ```
 
 ---
@@ -63,8 +64,12 @@ mpremote connect COM3 fs cp firmware/main_2.py :main.py     # 板 B
 | 1 号槌 `AirDrum-1` | 36 底鼓 | 49 吊镲 |
 | 2 号槌 `AirDrum-2` | 38 军鼓 | 51 开镲 |
 
-- 固件关键参数（`firmware/main.py` 顶部）：`HI_DPS=460`、`A_TH=1.75 g`、`GATE_RATIO=2.00`、
-  `COOLDOWN_MS=230`（最小间隔 → 理论上限约 4.3 次/秒）、`BACKSWING_MS=380`（回摆抑制，滚奏时自适应关闭）。
+- 固件关键参数（`firmware/main.py` 顶部，**重测版 v10**）：`HI_DPS=460`、`A_TH=1.75 g`、`GATE_RATIO=2.00`、
+  `COOLDOWN_MS=170`（最小间隔 → 理论上限约 5.9 次/秒）、`BACKSWING_MS=380`；连击/回摆/上膛放宽：
+  `ROLL_GAP_MS=500`、`ROLL_KILL_RATIO=0.55`、`ROLL_KILL_DOT=-0.75`、`REARM_TURN_DOT=-0.10`、`REARM_TURN_MAG=80`。
+- 重测版固件的 Note On 包是 **9 字节**：`80 80 99 note vel` + 4 字节板内命中时刻（小端）；旧版是 5 字节。
+  `game/game.py`、`game/ble_probe.py`、`game/web/game.js` 已按 9 字节步长适配（两种固件都能用）——
+  不按步长走，包尾时间戳可能凑出「0x9X + 两个 <0x80」的假 Note On（实测随机 2000 包误报 3.6%）。
 
 > ⚠️ 蓝牙提醒：不要在 Windows 蓝牙设置里给 `AirDrum-2` 配对/连接（系统会占着连接，
 > 游戏写 CCCD 时报 `Unreachable`）。连不上先跑 `python game/ble_probe.py test`。
@@ -88,7 +93,10 @@ HIT, <槌编号>, <毫秒时间戳>, <velocity>, <音区/音色名>
 
 - `analyze.py` 的 B2–B6 判定口径按任务书「三、统一测试协议」：B2 检出率、B3 误触发行数、
   B4 三档 velocity 均值递增、B5 滚奏速度 `(N-1)/(t末-t首)`、B6 ≤50 ms 配对 ≥8/10。
-- 各验收场景的操作方法见任务书与 `README_交接.md`（不进仓库）；测试日志在 `data/basic/`。
+- 各验收场景的操作方法见任务书与 `README_交接.md`（不进仓库）。
+- 日志分两处：`data/basic/legacy_20261214/`（旧交接 3 份）与 `data/basic/retest_20261224/`（重测 5 份：B4 轻/中/重、B5v5、B6）。
+- **B7 延迟**：`host/b7_e2e.py`（`record` / `analyze`，dual 双通道或 touch 接触声代理）、`host/b7_loopback.py`（环回法，未取得可信样本）；
+  桥接会另写 `LAT, stick, t_rx, t_play, e2e, rx` 延迟日志（不动 HIT 固定格式）。结果与口径见 `docs/B7_延迟结果_输出.md`。
 
 ## 5. 方向 D：双槌节奏挑战「左右开弓」
 
@@ -137,7 +145,7 @@ python d_stats.py                      # 打完一局：偏差分布 / 中位数
 | 进阶曲 90 BPM | 90 | 33.3 s | 47 | 24 / 23 | 6 处 | 17 处 | 4 段 [3, 3, 4, 4] |
 
 - 60 BPM：八分 = 500 ms，单手连敲 2.0 次/秒；90 BPM：八分 = 333 ms，单手连敲 3.0 次/秒。
-- **不写十六分**：90 BPM 十六分 167 ms < 固件最小间隔 230 ms，会丢击。
+- **不写十六分**：90 BPM 十六分 167 ms，仍小于重测版固件的最小间隔 170 ms，会丢击（重测 B5 用八分 333 ms 的连敲）。
 - `python game/charts.py` 打印体检表（三类节奏计数），`python game/d_check.py` 自证 D-1。
 
 ### 5.3 D-2 验收数据（错手 10 次全 Miss + 左右手准确率）
@@ -169,7 +177,8 @@ python d_stats.py                      # 打完一局：偏差分布 / 中位数
 
 ### 5.5 已知设计与改动（写报告「问题与改进」用）
 
-- **延迟补偿**：固件 + BLE + 接收端约 30–45 ms，判定基准取「谱面时刻 + 35 ms」。`d_stats.py` 可看偏差中位数。
+- **延迟补偿**：实测端到端延迟并不低（B7：整链路 93–124 ms），判定基准取「谱面时刻 + 35 ms」只是经验起点；
+  用 `d_stats.py` 看偏差中位数再改 `--latency`（先 `--latency 0` 敲一轮取中位数）。
 - **错手 vs 偏差过大**：手用对了但偏出 120 ms（120–200 ms）判「偏差过大」Miss，不算错手；
   否则齐敲两只手一起早敲 125 ms 会被冤枉成两次错手（12/20 日志里真实出现过）。
 - **错手只在单手段落做**：齐敲的一对两只手都有音符，用另一只手是合法命中，不算错手。
@@ -177,7 +186,7 @@ python d_stats.py                      # 打完一局：偏差分布 / 中位数
 - **Windows 配对占用**：系统蓝牙里挂着 `AirDrum-2` 会 `start_notify: Unreachable`，删掉配对即可（实测）。
 - **pygame 2.6.1 字体崩溃**：`font.match_font()` 在部分 Windows 上踩注册表非字符串项抛 TypeError，
   已改为按字体文件路径直接加载。
-- **滚奏速度上限**：固件 `COOLDOWN_MS=230`，理论上限 4.3 次/秒。
+- **滚奏速度上限**：重测版固件 `COOLDOWN_MS=170`，理论上限约 5.9 次/秒（重测 B5 实测 4.27 次/秒）。
 
 ## 6. 分工
 
@@ -207,3 +216,6 @@ python d_stats.py                      # 打完一局：偏差分布 / 中位数
 - **B7：未达标** —— 外部视频整链路 93–124 ms（7/7 超 60；中位 100 ms，最小 93 ms），
   要求 ≤60 ms；内部段到入队 44.2–55.8 ms（不含混音/喇叭，偏乐观）；本机麦粗估 68.0 ms（不采信）
 - 方向 D：D-1（60 / 90 BPM 两张谱，三类节奏齐全）、D-2（错手 17 次全 Miss，左手 23.5% / 右手 27.8%）通过
+
+**仓库已切换到重测版**：`firmware/`（v10，COOLDOWN 170）、`host/` 桥接 + analyze + b7 脚本、`requirements.txt`、`docs/B7_延迟结果_输出.md`、
+`data/basic/retest_20261224/`；旧版日志保留在 `data/basic/legacy_20261214/`。

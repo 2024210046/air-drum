@@ -30,11 +30,25 @@ STICK_LABEL = {1: "AirDrum-1", 2: "AirDrum-2"}
 
 
 def parse_midi(data):
-    """和 game.py 同一套解析：直接扫 0x9x 三连，绕开 BLE-MIDI 时间戳头。"""
+    """和 game.py 同一套解析。认两种固件：
+
+      重测版 v10+（9 字节）：80 80 99 note vel + 4 字节板内命中时刻（小端）→ 按 9 字节步长对齐
+      旧版（5 字节）      ：80 80 99 note vel → 扫 0x9x 三连
+    9 字节包不按步长对齐的话，包尾时间戳可能被扫成一条假的 Note On。
+    """
     out = []
-    for i in range(len(data) - 2):
+    n = len(data)
+    if n >= 9 and n % 9 == 0 and (data[0] & 0x80) and (data[1] & 0x80):
+        i = 0
+        while i + 9 <= n:
+            st = data[i + 2]
+            if 0x90 <= st <= 0x9F and (data[i + 4] & 0x7F) > 0:
+                out.append((st, data[i + 3] & 0x7F, data[i + 4] & 0x7F))
+            i += 9
+        return out
+    for i in range(n - 2):
         st = data[i]
-        if 0x90 <= st <= 0x9F and data[i + 1] < 0x80 and data[i + 2] < 0x80:
+        if 0x90 <= st <= 0x9F and data[i + 1] < 0x80 and data[i + 2] < 0x80 and data[i + 2] > 0:
             out.append((st, data[i + 1], data[i + 2]))
     return out
 

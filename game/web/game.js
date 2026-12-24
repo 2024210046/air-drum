@@ -224,10 +224,19 @@
     var n = dv.byteLength;
     var b = new Uint8Array(n);
     for (var i = 0; i < n; i++) b[i] = dv.getUint8(i);
-    // 包是 [0x80,0x80,0x99,note,vel,...]：直接扫 0x9x + 两个 <0x80 的数
-    for (var j = 0; j + 2 < n; j++) {
-      if (b[j] >= 0x90 && b[j] <= 0x9F && b[j + 1] < 0x80 && b[j + 2] < 0x80 && b[j + 2] > 0) {
-        doHit(stick, performance.now(), b[j + 2]);
+    // 重测版固件（v10+）的 Note On 是 9 字节：80 80 99 note vel + 4 字节板内时间戳（小端）
+    // 必须按 9 字节步长解析，不然包尾时间戳里可能扫出假的 Note On。
+    if (n >= 9 && n % 9 === 0 && (b[0] & 0x80) && (b[1] & 0x80)) {
+      for (var j = 0; j + 9 <= n; j += 9) {
+        var st = b[j + 2], vel = b[j + 4] & 0x7F;
+        if (st >= 0x90 && st <= 0x9F && vel > 0) doHit(stick, performance.now(), vel);
+      }
+      return;
+    }
+    // 旧固件 5 字节包：直接扫 0x9x 三连
+    for (var k = 0; k + 2 < n; k++) {
+      if (b[k] >= 0x90 && b[k] <= 0x9F && b[k + 1] < 0x80 && b[k + 2] < 0x80 && b[k + 2] > 0) {
+        doHit(stick, performance.now(), b[k + 2]);
       }
     }
   }

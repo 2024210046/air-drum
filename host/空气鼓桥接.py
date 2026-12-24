@@ -37,6 +37,7 @@ SR = 44100
 AUDIO_Q = queue.Queue(maxsize=256)
 _audio_ready = {"ok": False}
 _sounds = {}
+LAT_LOG = None          # v3: B7 延迟记录器，main 里赋值
 
 # 音区名（写进日志，也是屏幕上看到的名字）
 NOTE_NAME = {
@@ -182,7 +183,10 @@ def _audio_worker():
         return
 
     while True:
-        note, vel = AUDIO_Q.get()
+        stick, note, vel, t_mcu_pc, t_rx = AUDIO_Q.get()
+        t_play = time.time() * 1000
+        if LAT_LOG is not None and t_mcu_pc is not None:
+            LAT_LOG.lat(stick, t_rx, t_play, t_play - t_mcu_pc, t_rx - t_mcu_pc)
         snd = _sounds.get(note)
         if snd is None:
             continue
@@ -210,21 +214,54 @@ class HitLog:
         print(line, flush=True)
 
 
+class LatLog:
+    """B7 端到端延迟记录（独立文件，不动 HIT 固定格式）"""
+    def __init__(self, path):
+        self.f = open(path, "w", encoding="utf-8", buffering=1)
+
+    def lat(self, stick, t_rx, t_play, e2e, rx):
+        self.f.write("LAT, %d, %d, %d, %.1f, %.1f\n" % (stick, t_rx, t_play, e2e, rx))
+
+
 # ============ MIDI 解析 ============
 def parse_midi(data):
-    """返回 [(status, note, velocity), ...]"""
+    """返回 [(status, note, velocity, t32), ...]；t32 为板内命中时刻 32 位 ms（无则 None）。
+
+    包布局固定 9 字节：80 80 头 + 状态1 + note1 + vel1 + t32×4（小端）。
+    按 9 字节步长对齐遍历，避免把包尾时间戳误当成第二条 MIDI 消息（伪响）。
+    """
     out = []
     i = 0
-    if len(data) >= 2 and data[0] & 0x80:
-        i = 1 if not (data[1] & 0x80) else 2     # 跳过 BLE-MIDI 时间戳头
-    i = max(i, 2)
-    while i + 2 < len(data) + 1 and i + 2 <= len(data) - 1:
-        st = data[i]
+    n = len(data)
+    while i + 9 <= n:
+        if not (data[i] & 0x80 and data[i + 1] & 0x80):
+            break
+        st = data[i + 2]
         if st < 0x80 or st >= 0xF0:
             break
-        out.append((st, data[i + 1] & 0x7F, data[i + 2] & 0x7F))
-        i += 3
+        note = data[i + 3] & 0x7F
+        vel = data[i + 4] & 0x7F
+        t32 = (data[i + 5] | (data[i + 6] << 8) |
+               (data[i + 7] << 16) | (data[i + 8] << 24))
+        out.append((st, note, vel, t32))
+        i += 9
     return out
+
+
+# ============ 板内/PC 时钟对齐（B7 用） ============
+class ClockAlign:
+    """板内 32 位 ms 时刻对齐到 PC 时钟，offset 取中位数消除 BLE 抖动。"""
+    def __init__(self):
+        self.offsets = []
+
+    def feed(self, t_mcu, t_rx):
+        if t_mcu is None:
+            return None
+        self.offsets.append(t_rx - t_mcu)
+        if len(self.offsets) > 32:
+            self.offsets.pop(0)
+        med = sorted(self.offsets)[len(self.offsets) // 2]
+        return t_mcu + med
 
 
 async def find_stick(stick):
@@ -252,15 +289,18 @@ async def run_stick(stick, log, stop_flag):
             continue
 
         lost = {"flag": False}
+        align = ClockAlign()
 
         def on_midi(handle, data):
-            for st, note, vel in parse_midi(bytes(data)):
+            t_rx = time.time() * 1000
+            for st, note, vel, t32 in parse_midi(bytes(data)):
                 if (st & 0xF0) != 0x90 or vel == 0:
                     continue                      # 只处理 Note On
+                t_mcu_pc = align.feed(t32, t_rx)
                 if log is not None:
                     log.hit(stick, vel, note)
                 try:
-                    AUDIO_Q.put_nowait((note, vel))
+                    AUDIO_Q.put_nowait((stick, note, vel, t_mcu_pc, t_rx))
                 except Exception:
                     pass
 
@@ -296,10 +336,15 @@ async def main():
             i = sys.argv.index("--session")
             if i + 1 < len(sys.argv):
                 tag = "_" + "".join(c for c in sys.argv[i + 1] if c.isalnum() or c in "-_")
-        fn = "hits%s_%s.txt" % (tag, datetime.now().strftime("%Y%m%d_%H%M%S"))
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        fn = "hits%s_%s.txt" % (tag, stamp)
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), fn)
         log = HitLog(path)
         print("[日志] 写入 %s" % path, flush=True)
+        lat_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "latency%s_%s.txt" % (tag, stamp))
+        global LAT_LOG
+        LAT_LOG = LatLog(lat_path)
+        print("[B7 延迟] 写入 %s" % lat_path, flush=True)
 
     threading.Thread(target=_audio_worker, daemon=True).start()
     time.sleep(1.0)

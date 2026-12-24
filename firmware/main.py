@@ -40,13 +40,20 @@ HI_DPS = 460.0          # X/Y 轴角速度触发线（实测轻敲 200~350，170
 HI_DPS_Z = 460.0        # Z 轴门限，与 X/Y 一致（扫描实测 409~590）
 LO_DPS = 100.0          # 回落到这里才重新待触发（回滞，防一次挥动响两下）
 A_TH = 1.75             # 合加速度门限（g）：挡住晃槌，轻敲由下面的高角速度豁免兜底
-COOLDOWN_MS = 230       # 最小间隔 → 理论上限 4.3 次/秒（B5 要求 ≥4）；双响交给 BACKSWING 挡
+COOLDOWN_MS = 170       # 最小间隔 → 理论上限 5.9 次/秒（B5 要求 ≥4）；双响交给 BACKSWING 挡
 ACC_EDGE = 0.0          # 冲击上升沿：相邻采样(5ms)合加速度增量门限（g），挥手是缓慢爬升，敲击是陡沿
 A_HARD = 2.00           # 冲击已明显很大时不再看上升沿
 
 # 回摆抑制：往下挥是"敲"，回来时方向几乎相反 → 不判击打
 BACKSWING_MS = 380
 BACKSWING_DOT = -0.7
+
+# 滚奏（连击）放宽参数
+ROLL_GAP_MS = 500.0      # 距上一击小于此间隔即提前进入连击模式，不再要求 700ms 内 3 击
+ROLL_KILL_RATIO = 0.55   # v3 连击内只丢"反向且力度不到上一击 55%"的真回弹（v2 为 0.65）
+ROLL_KILL_DOT = -0.75    # v3 方向余弦要几乎完全相反才判回弹（v2 为 -0.50）
+REARM_TURN_DOT = -0.10   # 掉头重新上膛的方向余弦阈值（原 -0.30，v4 放宽到 -0.10）
+REARM_TURN_MAG = 80.0    # 掉头上膛所需最低角速度(dps)（原 120，v4 放宽到 80）
 
 VEL_DPS_MIN = 460.0     # 力度 0 对应的角速度
 VEL_DPS_MAX = 1000.0     # 力度满对应的角速度
@@ -243,6 +250,8 @@ def send_note_on(note, velocity):
     if state["conn"] == 0:
         return False
     msg = b"\x80\x80" + bytes([0x90 | (MIDI_CHANNEL & 0x0F), note & 0x7F, velocity & 0x7F])
+    # v3: 包尾 4 字节板内命中时刻（32 位 ms，小端），供桥接对齐后算 B7
+    msg += (hit_tick & 0xFFFFFFFF).to_bytes(4, "little")
     try:
         ble.gatts_notify(state["conn"], midi_handle, msg)
         _pending_off.append((time.ticks_add(time.ticks_ms(), NOTE_OFF_MS), note))
@@ -344,6 +353,7 @@ last_hit2 = 0
 last_mag = 100.0
 last_axis = None
 last_unit = None
+hit_tick = 0          # v3: 命中判定瞬间的板内 ms 时刻，随 BLE 包发给桥接算 B7
 i2c_ok = True
 err_since = 0
 err_count = 0
@@ -432,11 +442,9 @@ while True:
         armed = False
         ux, uy, uz = dx / mag, dy / mag, dz / mag
 
-        # 滚奏检测：近 700ms 内已有 3 击以上，说明在连续滚，回摆抑制会吃掉正常击打
-        roll_mode = False
-        if last_hit > 0 and last_hit2 > 0:
-            if time.ticks_diff(now, last_hit2) < 700:
-                roll_mode = True
+        # 滚奏检测：距上一击 < ROLL_GAP_MS 即视为连击，提前进入 roll_mode，
+        # 连击前两击不再按严格单次规则判定，避免被回摆抑制误杀
+        roll_mode = (last_hit > 0 and time.ticks_diff(now, last_hit) < ROLL_GAP_MS)
 
         # 回摆抑制：
         #   正常敲击 —— 380ms 内的反向就是弹回，丢掉
@@ -444,7 +452,7 @@ while True:
         if last_unit is not None:
             dot = ux * last_unit[0] + uy * last_unit[1] + uz * last_unit[2]
             if roll_mode:
-                kill = dot < -0.5 and mag < 0.55 * last_mag
+                kill = dot < ROLL_KILL_DOT and mag < ROLL_KILL_RATIO * last_mag
             else:
                 kill = dot < BACKSWING_DOT and time.ticks_diff(now, last_hit) < BACKSWING_MS
             if kill:
@@ -456,6 +464,7 @@ while True:
                 continue
 
         hits += 1
+        hit_tick = now
         last_hit2 = last_hit
         last_hit = now
         last_unit = (ux, uy, uz)
@@ -469,9 +478,9 @@ while True:
 
         note, name = MY_NOTES[axis]
 
-        # 触发点是"刚过线"的那一采样，不是挥动的峰值，所以再跟 30ms 找峰值定力度
+        # 触发点是"刚过线"的那一采样，不是挥动的峰值，所以再跟 12ms 找峰值定力度（v4 缩短阻塞）
         peak = mag
-        t_pk = time.ticks_add(now, 30)
+        t_pk = time.ticks_add(now, 12)
         while time.ticks_diff(t_pk, time.ticks_ms()) > 0:
             try:
                 axr2, ayr2, azr2, gx2, gy2, gz2 = read_raw()
@@ -498,7 +507,7 @@ while True:
 
         ok = send_note_on(note, vel)
         led(0, 0, 60) if DRUM_ID == 1 else led(60, 0, 0)
-        _led_off = time.ticks_add(now, 40)
+        _led_off = time.ticks_add(now, 300)
         print("第 %d 击  %d°s  %.2fg  轴%s(%.2f)  %s%d  力度%d  %s%s"
               % (hits, int(mag), amag, axis, ratio, name, note, vel,
                  "已发送" if ok else "未连接", tag))
@@ -506,10 +515,10 @@ while True:
     if not armed:
         if mag < LO_DPS:
             armed = True
-        elif last_unit is not None and mag > 120 and time.ticks_diff(now, last_hit) > COOLDOWN_MS:
+        elif last_unit is not None and mag > REARM_TURN_MAG and time.ticks_diff(now, last_hit) > COOLDOWN_MS:
             # 滚奏时槌子停不下来，靠"方向掉头"重新上膛
             ru = dx / mag * last_unit[0] + dy / mag * last_unit[1] + dz / mag * last_unit[2]
-            if ru < -0.30:
+            if ru < REARM_TURN_DOT:
                 armed = True
 
     time.sleep_ms(5)

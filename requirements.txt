@@ -2,3 +2,6 @@ bleak>=0.22
 pygame>=2.5
 numpy>=1.26
 mpremote>=1.20
+sounddevice>=0.4
+soundfile>=0.12
+pyaudiowpatch>=0.2.12  # 仅 b7_loopback.py 环回法用（WASAPI 渲染流回采）
